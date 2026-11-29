@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="飲食紀錄">
+<title>飲食與狀態紀錄</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--text:#1f2a24;--muted:#78837c;--accent:#3a9a6b;--soft:#dff1e7;--line:#e5e3dc;--warm:#d9734e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121614;--card:#1c211e;--text:#e8ede9;--muted:#8d9a92;--accent:#4fb985;--soft:#23382d;--line:#2b322d;--warm:#e08a63;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121614;--card:#1c211e;--text:#e8ede9;--muted:#8d9a92;--accent:#4fb985;--soft:#23382d;--line:#2b322d;--warm:#e08a63;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:16px 16px 110px}
+h1{font-size:24px;margin:4px 0 2px}
+h2{font-size:17px;margin:22px 0 8px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:10px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:disabled{opacity:.3;cursor:default}
+.link{color:var(--accent);font-weight:600}
+.banner{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px}
+.nav b{font-size:19px}.nav button{font-size:24px;padding:4px 16px}
+.lb{color:var(--muted);font-size:13px;margin:10px 0 4px}
+input,textarea{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+textarea{resize:vertical}
+.rt{display:flex;gap:6px}
+.rt button{flex:1;padding:11px 0;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.rt button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.rt.warm button.on{background:var(--warm);border-color:var(--warm)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.chip.on{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.row2{display:flex;gap:10px;align-items:center}
+.row2 input{max-width:120px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.wd{text-align:center;color:var(--muted);font-size:12px}
+.c{aspect-ratio:1;border-radius:10px;border:1px solid var(--line);font-size:14px;background:color-mix(in srgb,var(--mc) var(--p),var(--card));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.c.hi{color:#fff}.c.fut{opacity:.35}.c.tdy{outline:2px solid var(--text);outline-offset:1px}
+.c.has::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--muted)}
+.c.hi.has::after{background:#fff}
+.mt{display:flex;gap:8px;margin:0 0 12px}
+.mt .chip{flex:1;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.st b{display:block;font-size:20px}.st small{color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin-top:12px}
+.btn{background:var(--accent);color:#fff;border-radius:10px;padding:12px 16px;font-weight:600;margin:8px 8px 0 0}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+nav.tabs button{flex:1;max-width:160px;padding:10px 0;font-size:15px;color:var(--muted);border-radius:10px}
+nav.tabs button.on{color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="tabs" id="tabs"></nav>
+<script>
+var KEY='foodlog-v1',WD='日一二三四五六';
+var AREAS=['頭皮','手肘','膝蓋','背部','手腳','臉部','其他'];
+var SKIN=['無','輕微','中等','明顯','嚴重'],STRESS=['很低','低','中','高','很高'],SQ=['很差','差','普通','好','很好'];
+var state=load(),tab='today',sel=key(new Date()),lastToday=sel,metric='skin';
+var vy=new Date().getFullYear(),vm=new Date().getMonth();
+function load(){try{var r=localStorage.getItem(KEY);if(r){var s=JSON.parse(r);if(s&&s.days)return s}}catch(e){}return {days:{}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function pad(n){return String(n).padStart(2,'0')}
+function key(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parse(k){var a=k.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function g(k){return state.days[k]||{}}
+function set(k,f,v){var d=state.days[k]||(state.days[k]={});d[f]=v;save()}
+function setM(k,f,v){var d=state.days[k]||(state.days[k]={});(d.m||(d.m={}))[f]=v;save()}
+function has(k){var x=g(k),m=x.m||{};return !!(m.b||m.l||m.d||m.s||x.skin!=null||x.st!=null||x.sq!=null||x.sh||x.note||(x.areas&&x.areas.length))}
+function rate(f,labels,start,cur,warm){
+  var h='<div class="rt'+(warm?' warm':'')+'">';
+  labels.forEach(function(l,i){var v=start+i;h+='<button class="'+(cur===v?'on':'')+'" data-a="rt" data-f="'+f+'" data-v="'+v+'">'+l+'</button>'});
+  return h+'</div>';
+}
+function vToday(){
+  var d=parse(sel),isT=sel===key(new Date()),x=g(sel),m=x.m||{},ar=x.areas||[];
+  var h='<div class="nav"><button data-a="dprev">‹</button><b>'+(d.getMonth()+1)+' 月 '+d.getDate()+' 日 週'+WD[d.getDay()]+'</b><button data-a="dnext"'+(isT?' disabled':'')+'>›</button></div>';
+  if(!isT)h+='<div class="banner"><span>正在查看／補登過往日期</span><button class="link" data-a="gotoday">回到今天</button></div>';
+  h+='<h2>飲食</h2>';
+  [['b','早餐'],['l','午餐'],['d','晚餐'],['s','點心／飲料']].forEach(function(a){
+    h+='<div class="lb">'+a[1]+'</div><textarea rows="2" data-m="'+a[0]+'" placeholder="吃了什麼…">'+esc(m[a[0]]||'')+'</textarea>';
+  });
+  h+='<h2>皮膚狀態</h2>'+rate('skin',SKIN,0,x.skin,true)+'<div class="lb">部位（可複選）</div><div class="chips">';
+  AREAS.forEach(function(a){h+='<button class="chip'+(ar.indexOf(a)>=0?' on':'')+'" data-a="ar" data-v="'+a+'">'+a+'</button>'});
+  h+='</div><h2>睡眠</h2><div class="row2"><span>睡眠時數</span><input type="number" inputmode="decimal" step="0.5" min="0" max="24" placeholder="7.5" data-f="sh" value="'+esc(x.sh||'')+'"><span>小時</span></div>';
+  h+='<div class="lb">睡眠品質</div>'+rate('sq',SQ,1,x.sq);
+  h+='<h2>壓力</h2>'+rate('st',STRESS,0,x.st,true);
+  h+='<h2>備註</h2><textarea rows="3" data-f="note" placeholder="今天的感覺、特別的事…">'+esc(x.note||'')+'</textarea>';
+  return h;
+}
+function cellP(k){
+  var x=g(k);
+  if(metric==='skin')return x.skin==null?0:x.skin/4;
+  if(metric==='stress')return x.st==null?0:x.st/4;
+  var h=parseFloat(x.sh);return isNaN(h)?0:Math.min(h/9,1);
+}
+function avg(f,from,to){
+  var s=0,n=0;
+  for(var d=from;d<=to;d++){
+    var k=vy+'-'+pad(vm+1)+'-'+pad(d),v=f==='sh'?parseFloat(g(k).sh):g(k)[f];
+    if(v!=null&&!isNaN(v)){s+=Number(v);n++}
+  }
+  return n?(s/n).toFixed(1):'-';
+}
+function vHist(){
+  var first=new Date(vy,vm,1),days=new Date(vy,vm+1,0).getDate(),tk=key(new Date()),cells='',i,d,logged=0;
+  for(i=0;i<first.getDay();i++)cells+='<div></div>';
+  for(d=1;d<=days;d++){
+    var k=vy+'-'+pad(vm+1)+'-'+pad(d),p=cellP(k),fut=k>tk,hs=has(k);
+    if(hs)logged++;
+    cells+='<button class="c'+(p>=.6?' hi':'')+(fut?' fut':'')+(k===tk?' tdy':'')+(hs?' has':'')+'" data-a="pick" data-k="'+k+'" style="--p:'+Math.round(p*100)+'%">'+d+'</button>';
+  }
+  var mc=metric==='sleep'?'var(--accent)':'var(--warm)';
+  var h='<div class="nav"><button data-a="prev">‹</button><b>'+vy+' 年 '+(vm+1)+' 月</b><button data-a="next">›</button></div>';
+  h+='<div class="mt">'+[['skin','皮膚'],['stress','壓力'],['sleep','睡眠']].map(function(t){return '<button class="chip'+(metric===t[0]?' on':'')+'" data-a="mt" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
+  h+='<div class="grid" style="--mc:'+mc+'">'+WD.split('').map(function(w){return '<div class="wd">'+w+'</div>'}).join('')+cells+'</div>';
+  h+='<div class="stats"><div class="st"><b>'+logged+'</b><small>本月有記錄天數</small></div><div class="st"><b>'+avg('skin',1,days)+'</b><small>皮膚平均（0–4）</small></div><div class="st"><b>'+avg('st',1,days)+'</b><small>壓力平均（0–4）</small></div></div>';
+  h+='<div class="stats"><div class="st"><b>'+avg('sh',1,days)+'</b><small>平均睡眠（小時）</small></div><div class="st"><b>'+avg('sq',1,days)+'</b><small>睡眠品質（1–5）</small></div><div></div></div>';
+  h+='<div class="hint">顏色越深代表數值越高，日期下方的小點代表當天有記錄。點日期可以查看或補登。</div>';
+  return h;
+}
+function vSet(){
+  return '<h1>設定與備份</h1><div class="sub">資料只存在這支手機的瀏覽器裡。建議定期備份，換手機或誤刪時才能還原。</div>'+
+  '<button class="btn" data-a="exp">產生備份</button><button class="btn" data-a="imp">匯入備份</button>'+
+  '<div class="lb">備份文字（產生後會自動複製，可貼到備忘錄保存；匯入時貼在這裡）</div><textarea id="bk" rows="6"></textarea><div class="hint" id="msg"></div>'+
+  '<div class="hint">版本 1.0</div>';
+}
+function render(){
+  var app=document.getElementById('app');
+  app.innerHTML=tab==='today'?vToday():tab==='hist'?vHist():vSet();
+  var T=[['today','今天'],['hist','紀錄'],['set','設定']];
+  document.getElementById('tabs').innerHTML=T.map(function(t){return '<button class="'+(tab===t[0]?'on':'')+'" data-a="tab" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
+}
+function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');if(!b||b.disabled)return;var a=b.dataset.a,d;
+  if(a==='exp'){
+    var s=JSON.stringify(state),ta=document.getElementById('bk');ta.value=s;
+    try{navigator.clipboard.writeText(s).then(function(){msg('已複製，請貼到備忘錄保存。')},function(){ta.select();msg('請長按文字全選並拷貝。')})}catch(err){ta.select();msg('請長按文字全選並拷貝。')}
+    return;
+  }
+  if(a==='imp'){
+    try{
+      var o=JSON.parse(document.getElementById('bk').value);
+      if(!o||typeof o.days!=='object')throw 0;
+      if(!confirm('匯入會覆蓋同一天的資料，確定嗎？'))return;
+      for(var k in o.days)state.days[k]=o.days[k];
+      save();msg('匯入完成。');
+    }catch(err){msg('備份文字格式不正確，請確認完整貼上。')}
+    return;
+  }
+  if(a==='tab'){tab=b.dataset.t;if(tab==='today')sel=key(new Date())}
+  else if(a==='rt'){var f=b.dataset.f,v=Number(b.dataset.v);set(sel,f,g(sel)[f]===v?null:v)}
+  else if(a==='ar'){var ar=(g(sel).areas||[]).slice(),i=ar.indexOf(b.dataset.v);if(i<0)ar.push(b.dataset.v);else ar.splice(i,1);set(sel,'areas',ar)}
+  else if(a==='dprev'){d=parse(sel);d.setDate(d.getDate()-1);sel=key(d)}
+  else if(a==='dnext'){d=parse(sel);d.setDate(d.getDate()+1);if(key(d)<=key(new Date()))sel=key(d)}
+  else if(a==='gotoday'){sel=key(new Date())}
+  else if(a==='pick'){if(b.classList.contains('fut'))return;sel=b.dataset.k;tab='today'}
+  else if(a==='prev'){vm--;if(vm<0){vm=11;vy--}}
+  else if(a==='next'){vm++;if(vm>11){vm=0;vy++}}
+  else if(a==='mt'){metric=b.dataset.v}
+  render();
+});
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(t.dataset.m)setM(sel,t.dataset.m,t.value);
+  else if(t.dataset.f==='sh'||t.dataset.f==='note')set(sel,t.dataset.f,t.value);
+});
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden&&key(new Date())!==lastToday){lastToday=key(new Date());if(tab==='today'){sel=lastToday;render()}}
+});
+render();
+</script>
+</body>
+</html>
