@@ -36,7 +36,10 @@ textarea{resize:vertical}
 .chip{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px}
 .chip.on{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .row2{display:flex;gap:10px;align-items:center}
-.row2 input{max-width:120px}
+select{font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.chip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.sk{margin-top:12px}
+.sk b{font-size:14px;display:block;margin-bottom:4px}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .wd{text-align:center;color:var(--muted);font-size:12px}
 .c{aspect-ratio:1;border-radius:10px;border:1px solid var(--line);font-size:14px;background:color-mix(in srgb,var(--mc) var(--p),var(--card));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
@@ -60,7 +63,8 @@ nav.tabs button.on{color:var(--accent);font-weight:700}
 <nav class="tabs" id="tabs"></nav>
 <script>
 var KEY='foodlog-v1',WD='日一二三四五六';
-var AREAS=['頭皮','手肘','膝蓋','背部','手腳','臉部','其他'];
+var AREAS=[['face','臉部','#d9734e'],['scalp','頭皮','#8a6bd1'],['body','身體','#3a9a6b'],['hand','手','#e0a43a'],['foot','腳','#3d8fd1']];
+var on={face:1,scalp:1,body:1,hand:1,foot:1};
 var SKIN=['無','輕微','中等','明顯','嚴重'],STRESS=['很低','低','中','高','很高'],SQ=['很差','差','普通','好','很好'];
 var state=load(),tab='today',sel=key(new Date()),lastToday=sel,metric='skin';
 var vy=new Date().getFullYear(),vm=new Date().getMonth();
@@ -73,23 +77,27 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp
 function g(k){return state.days[k]||{}}
 function set(k,f,v){var d=state.days[k]||(state.days[k]={});d[f]=v;save()}
 function setM(k,f,v){var d=state.days[k]||(state.days[k]={});(d.m||(d.m={}))[f]=v;save()}
-function has(k){var x=g(k),m=x.m||{};return !!(m.b||m.l||m.d||m.s||x.skin!=null||x.st!=null||x.sq!=null||x.sh||x.note||(x.areas&&x.areas.length))}
+function has(k){var x=g(k),m=x.m||{};return !!(m.b||m.l||m.d||m.s||x.st!=null||x.sq!=null||(x.sh!=null&&x.sh!=='')||x.note||(x.sk&&Object.keys(x.sk).length))}
 function rate(f,labels,start,cur,warm){
   var h='<div class="rt'+(warm?' warm':'')+'">';
   labels.forEach(function(l,i){var v=start+i;h+='<button class="'+(cur===v?'on':'')+'" data-a="rt" data-f="'+f+'" data-v="'+v+'">'+l+'</button>'});
   return h+'</div>';
 }
 function vToday(){
-  var d=parse(sel),isT=sel===key(new Date()),x=g(sel),m=x.m||{},ar=x.areas||[];
+  var d=parse(sel),isT=sel===key(new Date()),x=g(sel),m=x.m||{};
   var h='<div class="nav"><button data-a="dprev">‹</button><b>'+(d.getMonth()+1)+' 月 '+d.getDate()+' 日 週'+WD[d.getDay()]+'</b><button data-a="dnext"'+(isT?' disabled':'')+'>›</button></div>';
   if(!isT)h+='<div class="banner"><span>正在查看／補登過往日期</span><button class="link" data-a="gotoday">回到今天</button></div>';
   h+='<h2>飲食</h2>';
   [['b','早餐'],['l','午餐'],['d','晚餐'],['s','點心／飲料']].forEach(function(a){
     h+='<div class="lb">'+a[1]+'</div><textarea rows="2" data-m="'+a[0]+'" placeholder="吃了什麼…">'+esc(m[a[0]]||'')+'</textarea>';
   });
-  h+='<h2>皮膚狀態</h2>'+rate('skin',SKIN,0,x.skin,true)+'<div class="lb">部位（可複選）</div><div class="chips">';
-  AREAS.forEach(function(a){h+='<button class="chip'+(ar.indexOf(a)>=0?' on':'')+'" data-a="ar" data-v="'+a+'">'+a+'</button>'});
-  h+='</div><h2>睡眠</h2><div class="row2"><span>睡眠時數</span><input type="number" inputmode="decimal" step="0.5" min="0" max="24" placeholder="7.5" data-f="sh" value="'+esc(x.sh||'')+'"><span>小時</span></div>';
+  h+='<h2>皮膚狀態</h2>';
+  var sk=x.sk||{};
+  AREAS.forEach(function(a){h+='<div class="sk"><b>'+a[1]+'</b>'+rate('sk:'+a[0],SKIN,0,sk[a[0]],true)+'</div>'});
+  var rec=x.sh!=null&&x.sh!=='',sv=rec?Math.round(parseFloat(x.sh)*2)/2:7.5,opts='',i;
+  for(i=0;i<=28;i++){var o=i/2;opts+='<option value="'+o+'"'+(o===sv?' selected':'')+'>'+o.toFixed(1)+'</option>'}
+  h+='<h2>睡眠</h2><div class="row2"><span>睡眠時數</span><select data-f="sh">'+opts+'</select><span>小時</span></div>';
+  h+=rec?'<div class="hint">已記錄　<button class="link" data-a="shclr">清除</button></div>':'<div class="hint">尚未記錄（顯示的是預設值）　<button class="link" data-a="sh75">記錄 7.5 小時</button></div>';
   h+='<div class="lb">睡眠品質</div>'+rate('sq',SQ,1,x.sq);
   h+='<h2>壓力</h2>'+rate('st',STRESS,0,x.st,true);
   h+='<h2>備註</h2><textarea rows="3" data-f="note" placeholder="今天的感覺、特別的事…">'+esc(x.note||'')+'</textarea>';
@@ -97,7 +105,7 @@ function vToday(){
 }
 function cellP(k){
   var x=g(k);
-  if(metric==='skin')return x.skin==null?0:x.skin/4;
+  if(metric==='skin'){var vs=Object.keys(x.sk||{}).map(function(q){return x.sk[q]});return vs.length?Math.max.apply(null,vs)/4:0}
   if(metric==='stress')return x.st==null?0:x.st/4;
   var h=parseFloat(x.sh);return isNaN(h)?0:Math.min(h/9,1);
 }
@@ -108,6 +116,31 @@ function avg(f,from,to){
     if(v!=null&&!isNaN(v)){s+=Number(v);n++}
   }
   return n?(s/n).toFixed(1):'-';
+}
+function avgSkin(days){
+  var t=0,n=0,d,q;
+  for(d=1;d<=days;d++){var o=g(vy+'-'+pad(vm+1)+'-'+pad(d)).sk||{};for(q in o){t+=o[q];n++}}
+  return n?(t/n).toFixed(1):'-';
+}
+function chartBlock(days){
+  var W=340,H=190,L=26,R=10,T=10,B=22,iw=W-L-R,ih=H-T-B,s='',v,d;
+  function X(n){return L+(days>1?(n-1)/(days-1)*iw:0)}
+  function Y(n){return T+ih-n/4*ih}
+  s+='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="各部位皮膚分數折線圖">';
+  for(v=0;v<=4;v++)s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" style="stroke:var(--line)"/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="10" style="fill:var(--muted)">'+v+'</text>';
+  for(d=1;d<=days;d++)if(d===1||d%5===0)s+='<text x="'+X(d)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10" style="fill:var(--muted)">'+d+'</text>';
+  AREAS.forEach(function(a){
+    if(!on[a[0]])return;
+    var p='',c='',prev=false,d2;
+    for(d2=1;d2<=days;d2++){
+      var k=vy+'-'+pad(vm+1)+'-'+pad(d2),val=(g(k).sk||{})[a[0]];
+      if(val!=null){var px=X(d2).toFixed(1),py=Y(val).toFixed(1);p+=(prev?'L':'M')+px+' '+py;c+='<circle cx="'+px+'" cy="'+py+'" r="3" fill="'+a[2]+'"/>';prev=true}else prev=false;
+    }
+    if(p)s+='<path d="'+p+'" fill="none" stroke="'+a[2]+'" stroke-width="2" stroke-linejoin="round"/>'+c;
+  });
+  s+='</svg>';
+  var lg='<div class="chips" style="margin-top:8px">'+AREAS.map(function(a){return '<button class="chip'+(on[a[0]]?' on':'')+'" data-a="ct" data-v="'+a[0]+'"><i style="background:'+a[2]+'"></i>'+a[1]+'</button>'}).join('')+'</div>';
+  return '<h2>各部位皮膚分數（0–4）</h2>'+s+lg;
 }
 function vHist(){
   var first=new Date(vy,vm,1),days=new Date(vy,vm+1,0).getDate(),tk=key(new Date()),cells='',i,d,logged=0;
@@ -120,17 +153,17 @@ function vHist(){
   var mc=metric==='sleep'?'var(--accent)':'var(--warm)';
   var h='<div class="nav"><button data-a="prev">‹</button><b>'+vy+' 年 '+(vm+1)+' 月</b><button data-a="next">›</button></div>';
   h+='<div class="mt">'+[['skin','皮膚'],['stress','壓力'],['sleep','睡眠']].map(function(t){return '<button class="chip'+(metric===t[0]?' on':'')+'" data-a="mt" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
-  h+='<div class="grid" style="--mc:'+mc+'">'+WD.split('').map(function(w){return '<div class="wd">'+w+'</div>'}).join('')+cells+'</div>';
-  h+='<div class="stats"><div class="st"><b>'+logged+'</b><small>本月有記錄天數</small></div><div class="st"><b>'+avg('skin',1,days)+'</b><small>皮膚平均（0–4）</small></div><div class="st"><b>'+avg('st',1,days)+'</b><small>壓力平均（0–4）</small></div></div>';
+  h+='<div class="grid" style="--mc:'+mc+'">'+WD.split('').map(function(w){return '<div class="wd">'+w+'</div>'}).join('')+cells+'</div>'+chartBlock(days);
+  h+='<div class="stats"><div class="st"><b>'+logged+'</b><small>本月有記錄天數</small></div><div class="st"><b>'+avgSkin(days)+'</b><small>皮膚平均（0–4）</small></div><div class="st"><b>'+avg('st',1,days)+'</b><small>壓力平均（0–4）</small></div></div>';
   h+='<div class="stats"><div class="st"><b>'+avg('sh',1,days)+'</b><small>平均睡眠（小時）</small></div><div class="st"><b>'+avg('sq',1,days)+'</b><small>睡眠品質（1–5）</small></div><div></div></div>';
-  h+='<div class="hint">顏色越深代表數值越高，日期下方的小點代表當天有記錄。點日期可以查看或補登。</div>';
+  h+='<div class="hint">顏色越深代表數值越高（皮膚以最嚴重的部位計），日期下方的小點代表當天有記錄。點日期可以查看或補登。</div>';
   return h;
 }
 function vSet(){
   return '<h1>設定與備份</h1><div class="sub">資料只存在這支手機的瀏覽器裡。建議定期備份，換手機或誤刪時才能還原。</div>'+
   '<button class="btn" data-a="exp">產生備份</button><button class="btn" data-a="imp">匯入備份</button>'+
   '<div class="lb">備份文字（產生後會自動複製，可貼到備忘錄保存；匯入時貼在這裡）</div><textarea id="bk" rows="6"></textarea><div class="hint" id="msg"></div>'+
-  '<div class="hint">版本 1.0</div>';
+  '<div class="hint">版本 1.1</div>';
 }
 function render(){
   var app=document.getElementById('app');
@@ -157,8 +190,14 @@ document.addEventListener('click',function(e){
     return;
   }
   if(a==='tab'){tab=b.dataset.t;if(tab==='today')sel=key(new Date())}
-  else if(a==='rt'){var f=b.dataset.f,v=Number(b.dataset.v);set(sel,f,g(sel)[f]===v?null:v)}
-  else if(a==='ar'){var ar=(g(sel).areas||[]).slice(),i=ar.indexOf(b.dataset.v);if(i<0)ar.push(b.dataset.v);else ar.splice(i,1);set(sel,'areas',ar)}
+  else if(a==='rt'){
+    var f=b.dataset.f,v=Number(b.dataset.v);
+    if(f.indexOf('sk:')===0){var id=f.slice(3),o=Object.assign({},g(sel).sk||{});if(o[id]===v)delete o[id];else o[id]=v;set(sel,'sk',o)}
+    else set(sel,f,g(sel)[f]===v?null:v);
+  }
+  else if(a==='ct'){on[b.dataset.v]=on[b.dataset.v]?0:1}
+  else if(a==='sh75'){set(sel,'sh','7.5')}
+  else if(a==='shclr'){set(sel,'sh',null)}
   else if(a==='dprev'){d=parse(sel);d.setDate(d.getDate()-1);sel=key(d)}
   else if(a==='dnext'){d=parse(sel);d.setDate(d.getDate()+1);if(key(d)<=key(new Date()))sel=key(d)}
   else if(a==='gotoday'){sel=key(new Date())}
@@ -171,7 +210,10 @@ document.addEventListener('click',function(e){
 document.addEventListener('input',function(e){
   var t=e.target;
   if(t.dataset.m)setM(sel,t.dataset.m,t.value);
-  else if(t.dataset.f==='sh'||t.dataset.f==='note')set(sel,t.dataset.f,t.value);
+  else if(t.dataset.f==='note')set(sel,'note',t.value);
+});
+document.addEventListener('change',function(e){
+  if(e.target.dataset&&e.target.dataset.f==='sh'){set(sel,'sh',e.target.value);render()}
 });
 document.addEventListener('visibilitychange',function(){
   if(!document.hidden&&key(new Date())!==lastToday){lastToday=key(new Date());if(tab==='today'){sel=lastToday;render()}}
