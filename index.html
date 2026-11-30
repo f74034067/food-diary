@@ -56,6 +56,11 @@ select{font:inherit;font-size:16px;color:var(--text);background:var(--card);bord
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
 nav.tabs button{flex:1;max-width:160px;padding:10px 0;font-size:15px;color:var(--muted);border-radius:10px}
 nav.tabs button.on{color:var(--accent);font-weight:700}
+@keyframes inR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes inL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+#app.sl{animation:inR .24s ease-out}
+#app.sr{animation:inL .24s ease-out}
+@media (prefers-reduced-motion:reduce){#app.sl,#app.sr{animation:none}}
 </style>
 </head>
 <body>
@@ -163,11 +168,12 @@ function vSet(){
   return '<h1>設定與備份</h1><div class="sub">資料只存在這支手機的瀏覽器裡。建議定期備份，換手機或誤刪時才能還原。</div>'+
   '<button class="btn" data-a="exp">產生備份</button><button class="btn" data-a="imp">匯入備份</button>'+
   '<div class="lb">備份文字（產生後會自動複製，可貼到備忘錄保存；匯入時貼在這裡）</div><textarea id="bk" rows="6"></textarea><div class="hint" id="msg"></div>'+
-  '<div class="hint">版本 1.1</div>';
+  '<div class="hint">版本 1.2</div>';
 }
 function render(){
   var app=document.getElementById('app');
   app.innerHTML=tab==='today'?vToday():tab==='hist'?vHist():vSet();
+  if(dirCls){app.classList.remove('sl','sr');void app.offsetWidth;app.classList.add(dirCls);dirCls=''}
   var T=[['today','今天'],['hist','紀錄'],['set','設定']];
   document.getElementById('tabs').innerHTML=T.map(function(t){return '<button class="'+(tab===t[0]?'on':'')+'" data-a="tab" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
 }
@@ -218,6 +224,22 @@ document.addEventListener('change',function(e){
 document.addEventListener('visibilitychange',function(){
   if(!document.hidden&&key(new Date())!==lastToday){lastToday=key(new Date());if(tab==='today'){sel=lastToday;render()}}
 });
+var ORDER=['today','hist','set'],dirCls='';
+function swipeTo(delta){
+  var i=ORDER.indexOf(tab)+delta;if(i<0||i>=ORDER.length)return;
+  tab=ORDER[i];if(tab==='today')sel=key(new Date());
+  dirCls=delta>0?'sl':'sr';render();
+}
+var tx=0,ty=0,tt=0,tOK=false;
+document.addEventListener('touchstart',function(e){
+  var t=e.touches[0];tx=t.clientX;ty=t.clientY;tt=Date.now();
+  tOK=e.touches.length===1&&tx>20&&!(e.target.closest&&e.target.closest('input,textarea,select,.hd'))&&!(typeof drag!=='undefined'&&drag);
+},{passive:true});
+document.addEventListener('touchend',function(e){
+  if(!tOK)return;tOK=false;
+  var t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6&&Date.now()-tt<700)swipeTo(dx<0?1:-1);
+},{passive:true});
 render();
 </script>
 </body>
